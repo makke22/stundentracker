@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>iPhone-13-Rahmen</title>
+<style>html,body{margin:0;background:#888}iframe{border:0;width:390px;height:844px;display:block}</style></head>
+<body>
+<!-- Zeigt die App in iPhone-13-Breite (390×844). Ansicht per ?view=stats usw. -->
+<iframe id="f" title="App"></iframe>
+<script>
+  const v = new URLSearchParams(location.search).get('view') || 'timer';
+  document.getElementById('f').src = '../index.html#' + v;
+</script>
+</body>
+</html>

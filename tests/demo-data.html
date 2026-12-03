@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Demo-Daten</title></head>
+<body>
+<pre id="out">läuft …</pre>
+<script src="../js/db.js"></script>
+<script src="../js/logic.js"></script>
+<script>
+'use strict';
+// Füllt die lokale Test-Datenbank mit Beispieldaten. Funktioniert NUR auf 127.0.0.1 (nie auf dem iPhone).
+(async () => {
+  const out = document.getElementById('out');
+  if (location.hostname !== '127.0.0.1') { out.textContent = 'Nur für lokale Tests.'; return; }
+  const cats = Logic.DEFAULT_CATEGORIES.map((c, i) => ({ id: 'c' + i, name: c.name, colorIndex: c.colorIndex, keywords: c.keywords, order: i, archived: false }));
+  const notes = ['Teams-Besprechung eingerichtet', 'Copilot im Unterricht erklärt', 'OneNote-Kursnotizbuch angelegt',
+    'Recherche KI-Tools für Deutsch', 'Webinar Microsoft Forms', 'Outlook-Postfach eingerichtet', 'Kollegin bei Prüfungs-Forms geholfen'];
+  const entries = [];
+  const now = new Date();
+  for (let i = 0; i < 40; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - Math.floor(i * 2.3), 8 + (i % 7), (i * 13) % 60);
+    const min = 15 + ((i * 37) % 90);
+    entries.push({ id: 'e' + i, start: day.getTime(), end: day.getTime() + min * 60000, categoryId: 'c' + (i % 5),
+      note: notes[i % notes.length], source: i % 9 === 0 ? 'manual' : 'live', edited: i % 11 === 0, createdAt: day.getTime(), updatedAt: day.getTime() });
+  }
+  await DB.replaceAll({ entries, categories: cats, kv: [{ key: 'seeded', value: true }, { key: 'settings', value: { name: 'Max Muster', school: 'Musterschule', recipient: 'Direktorin', title: 'Nachweis Beratungs- und Supporttätigkeit' } }] });
+  out.textContent = 'OK: ' + entries.length + ' Einträge';
+  document.title = 'OK';
+})().catch((e) => { document.getElementById('out').textContent = 'FEHLER ' + e.message; });
+</script>
+</body>
+</html>

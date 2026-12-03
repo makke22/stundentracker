@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Tests</title></head>
+<body>
+<pre id="out"></pre>
+<script src="../js/logic.js"></script>
+<script>
+'use strict';
+const results = [];
+function eq(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  results.push((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : `\n     erwartet: ${JSON.stringify(expected)}\n     erhalten: ${JSON.stringify(actual)}`));
+}
+
+// Formatierung
+eq('formatDuration 42h15', Logic.formatDuration((42 * 60 + 15) * 60000), '42 h 15 min');
+eq('formatDuration 45min', Logic.formatDuration(45 * 60000), '45 min');
+eq('formatDuration rundet', Logic.formatDuration(89.6 * 1000), '1 min');
+eq('formatClock', Logic.formatClock(3723000), '1:02:03');
+eq('formatShort', Logic.formatShort(45 * 60000), '0:45');
+eq('fromInputs/toInputs', [Logic.toDateInput(Logic.fromInputs('2026-12-03', '14:05')), Logic.toTimeInput(Logic.fromInputs('2026-12-03', '14:05'))], ['2026-12-03', '14:05']);
+
+// Zeiträume
+const wk = Logic.periodRange('week', new Date(2026, 11, 3)); // Do, 3.12.2026
+eq('Woche beginnt Montag', new Date(wk.start).getDate(), 30);
+eq('Woche Label', wk.label, 'KW 49 · 30.11.–6.12.2026');
+eq('Monat Label', Logic.periodRange('month', new Date(2026, 11, 3)).label, 'Dezember 2026');
+eq('Schuljahr Dez', Logic.periodRange('schoolyear', new Date(2026, 11, 3)).label, 'Schuljahr 2026/27');
+eq('Schuljahr Aug', Logic.periodRange('schoolyear', new Date(2027, 7, 31)).label, 'Schuljahr 2026/27');
+eq('Schuljahr Sep', Logic.periodRange('schoolyear', new Date(2027, 8, 1)).label, 'Schuljahr 2027/28');
+eq('Monat zurück über Jahreswechsel', Logic.periodRange('month', Logic.shiftAnchor('month', new Date(2027, 0, 31), -1)).label, 'Dezember 2026');
+
+// Auswertung
+const cats = Logic.DEFAULT_CATEGORIES.map((c, i) => ({ ...c, id: 'c' + i, order: i }));
+const E = (cat, min, day = 3) => ({ id: Math.random(), categoryId: cat, start: new Date(2026, 11, day, 10).getTime(), end: new Date(2026, 11, day, 10).getTime() + min * 60000 });
+const s = Logic.summarize([E('c0', 60), E('c4', 30), E('c0', 30), { categoryId: 'c1', start: 1 }], cats);
+eq('summarize total', Logic.formatDuration(s.total), '2 h 0 min');
+eq('summarize Reihenfolge', s.rows.map((r) => [r.category.name, r.pct]), [['Beratung Lehrerkollegen', 75], ['Microsoft 365 Support', 25]]);
+eq('summarize ignoriert laufenden', s.count, 3);
+eq('byMonth', Logic.summarizeByMonth([E('c0', 60), E('c1', 30, 1)]).map((m) => m.label), ['Dezember 2026']);
+
+// Kategorie-Erkennung
+const d = (t) => { const r = Logic.detectCategory(t, cats); return [r.categoryId && cats.find((c) => c.id === r.categoryId).name, r.note]; };
+eq('Beispiel aus Auftrag', d('Beratung Kollegin wegen Teams-Besprechung einrichten'),
+  ['Beratung Lehrerkollegen', 'Beratung Kollegin wegen Teams-Besprechung einrichten']);
+eq('Voller Name wird entfernt', d('Recherche: neue KI-Tools für den Unterricht'), ['Recherche', 'Neue KI-Tools für den Unterricht']);
+eq('Voller Name mehrteilig', d('Microsoft 365 Support Outlook-Regel erstellt'), ['Microsoft 365 Support', 'Outlook-Regel erstellt']);
+eq('Erstes Wort Microsoft', d('Microsoft Teams Kanal angelegt'), ['Microsoft 365 Support', 'Microsoft Teams Kanal angelegt']);
+eq('Nur Schlüsselwort', d('Outlook Postfach eingerichtet'), ['Microsoft 365 Support', 'Outlook Postfach eingerichtet']);
+eq('KI exakt, nicht Kinder', d('Kinder im Unterricht betreut'), [null, 'Kinder im Unterricht betreut']);
+eq('KI als Wort', d('Mit Herrn Huber über ChatGPT und KI im Unterricht gesprochen'), ['KI-Ansprechpartner', 'Mit Herrn Huber über ChatGPT und KI im Unterricht gesprochen']);
+eq('Fortbildung', d('Webinar zu Copilot besucht'), ['Weiterbildung', 'Webinar zu Copilot besucht']);
+eq('Leer', d('   '), [null, '']);
+eq('Archivierte ignoriert', Logic.detectCategory('Recherche zu X', cats.map((c) => c.name === 'Recherche' ? { ...c, archived: true } : c)).categoryId, null);
+
+eq('recentNotes', Logic.recentNotes([{ start: 1, note: 'A' }, { start: 3, note: 'b' }, { start: 2, note: 'B' }]), ['b', 'A']);
+
+const failed = results.filter((r) => r.startsWith('FAIL')).length;
+document.getElementById('out').textContent = results.join('\n') + `\n\n${results.length - failed}/${results.length} bestanden`;
+document.title = failed ? 'FAILED' : 'OK';
+</script>
+</body>
+</html>
