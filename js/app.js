@@ -386,9 +386,33 @@ function bindStats() {
   });
   $('#period-prev').addEventListener('click', () => { state.anchor = Logic.shiftAnchor(state.period, state.anchor, -1); renderStats(); });
   $('#period-next').addEventListener('click', () => { state.anchor = Logic.shiftAnchor(state.period, state.anchor, 1); renderStats(); });
-  // Excel-Export folgt in Schritt 6
-  $('#btn-export-xlsx').disabled = true;
-  $('#export-status').textContent = 'Der Excel-Bericht folgt in einem der nächsten Schritte.';
+  $('#btn-export-xlsx').addEventListener('click', createReport);
+  // Teilen in einem eigenen Tipp: iOS erlaubt das Teilen-Menü nur direkt nach einer Berührung,
+  // nicht erst nach der (asynchronen) Erzeugung der Datei.
+  $('#btn-share-xlsx').addEventListener('click', async () => {
+    if (state.reportFile) await shareOrDownload(state.reportFile, state.reportFile.name.replace(/\.xlsx$/, ''));
+  });
+}
+
+async function createReport() {
+  const btn = $('#btn-export-xlsx'), status = $('#export-status');
+  const range = currentRange();
+  btn.disabled = true;
+  $('#btn-share-xlsx').hidden = true;
+  status.textContent = 'Bericht wird erstellt …';
+  try {
+    state.reportFile = await Report.build({ range, entries: state.entries, categories: state.categories, settings: state.settings });
+    state.reportKey = `${state.period}|${range.start}`;
+    $('#btn-share-xlsx').hidden = false;
+    $('#btn-share-xlsx').textContent = navigator.canShare && navigator.canShare({ files: [state.reportFile] }) ? 'Teilen (Mail, Dateien …)' : 'Herunterladen';
+    status.textContent = `Fertig: ${state.reportFile.name}`;
+    if (!state.settings.name) status.textContent += ' · Tipp: Trage in den Einstellungen deinen Namen fürs Deckblatt ein.';
+  } catch (err) {
+    console.error(err);
+    status.textContent = 'Fehler beim Erstellen: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function currentRange() { return Logic.periodRange(state.period, state.anchor); }
@@ -401,6 +425,12 @@ function renderStats() {
   });
   const range = currentRange();
   $('#period-label').textContent = range.label;
+  if (state.reportKey !== `${state.period}|${range.start}`) {
+    // Anderer Zeitraum gewählt → alter Bericht passt nicht mehr
+    state.reportFile = null;
+    $('#btn-share-xlsx').hidden = true;
+    $('#export-status').textContent = `Bericht für ${range.label}: Deckblatt, alle Einträge, Diagramme.`;
+  }
   $('#period-next').disabled = range.end > Date.now();
   const s = Logic.summarize(state.entries.filter((e) => Logic.inRange(e, range)), state.categories);
   $('#stats-total').textContent = Logic.formatDuration(s.total);

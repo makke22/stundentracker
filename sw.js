@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei jeder Änderung an Dateien VERSION erhöhen, damit das iPhone die neue Fassung lädt.
-const VERSION = 'v0.2.0';
+const VERSION = 'v0.3.0';
 const CACHE = 'stundentracker-' + VERSION;
 const ASSETS = [
   './',
@@ -9,7 +9,10 @@ const ASSETS = [
   './css/app.css',
   './js/db.js',
   './js/logic.js',
+  './js/report.js',
   './js/app.js',
+  './vendor/exceljs.min.js',
+  './vendor/jszip.min.js',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png'

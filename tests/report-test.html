@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Bericht-Test</title></head>
+<body>
+<pre id="out">läuft …</pre>
+<script src="../js/logic.js"></script>
+<script src="../js/report.js"></script>
+<script>
+'use strict';
+// Erzeugt Testberichte aus Beispieldaten und lädt sie zum lokalen Testserver hoch (nur 127.0.0.1).
+(async () => {
+  const out = document.getElementById('out');
+  if (location.hostname !== '127.0.0.1') { out.textContent = 'Nur für lokale Tests.'; return; }
+  // Bibliotheken liegen relativ zur App
+  const base = document.createElement('base'); base.href = '../'; document.head.prepend(base);
+  const cats = Logic.DEFAULT_CATEGORIES.map((c, i) => ({ id: 'c' + i, name: c.name, colorIndex: c.colorIndex, keywords: c.keywords, order: i }));
+  const notes = ['Teams-Besprechung für Kollegin eingerichtet', 'Copilot & ChatGPT im Unterricht erklärt <Test>', 'OneNote-Kursnotizbuch angelegt',
+    'Recherche KI-Tools für Deutsch', 'Webinar Microsoft Forms', 'Outlook-Postfach eingerichtet', 'Kollegen bei Prüfungs-Forms geholfen'];
+  const entries = [];
+  const now = new Date();
+  for (let i = 0; i < 90; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - Math.floor(i * 1.1), 8 + (i % 7), (i * 13) % 60);
+    const min = 10 + ((i * 37) % 100);
+    entries.push({ id: 'e' + i, start: day.getTime(), end: day.getTime() + min * 60000, categoryId: 'c' + ((i * 7) % 5),
+      note: notes[i % notes.length], source: i % 9 === 0 ? 'manual' : 'live', edited: i % 11 === 0 });
+  }
+  const settings = { name: 'Max Muster', school: 'Berufsschule Musterstadt', recipient: 'Direktorin', title: 'Nachweis Beratungs- und Supporttätigkeit' };
+  const runs = [['schoolyear', 'bericht-schuljahr.xlsx'], ['month', 'bericht-monat.xlsx'], ['week', 'bericht-woche.xlsx']];
+  const log = [];
+  for (const [type, name] of runs) {
+    const range = Logic.periodRange(type, now);
+    const file = await Report.build({ range, entries, categories: cats, settings });
+    await fetch('/upload?name=' + name, { method: 'POST', body: file });
+    log.push(`${name}: ${file.name} (${file.size} Bytes)`);
+  }
+  // Leerer Zeitraum
+  const empty = await Report.build({ range: Logic.periodRange('month', new Date(2020, 0, 1)), entries, categories: cats, settings: {} });
+  await fetch('/upload?name=bericht-leer.xlsx', { method: 'POST', body: empty });
+  log.push('bericht-leer.xlsx: ' + empty.name);
+  out.textContent = 'OK\n' + log.join('\n');
+  await fetch('/upload?name=log.txt', { method: 'POST', body: out.textContent });
+})().catch(async (e) => {
+  document.getElementById('out').textContent = 'FEHLER ' + e.stack;
+  await fetch('/upload?name=log.txt', { method: 'POST', body: 'FEHLER ' + e.stack });
+});
+</script>
+</body>
+</html>
