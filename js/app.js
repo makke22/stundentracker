@@ -38,6 +38,7 @@ async function init() {
   if (['timer', 'entries', 'stats', 'settings'].includes(startView)) showView(startView);
   startTicker();
   checkLongRunning();
+  remindBackup();
   DB.requestPersistence();
   registerServiceWorker();
   document.addEventListener('visibilitychange', () => {
@@ -548,6 +549,20 @@ async function exportBackup() {
     await DB.setKV('lastBackup', Date.now());
     renderSettings();
   }
+}
+
+/** Höchstens einmal am Tag erinnern, wenn das letzte Backup älter als 30 Tage ist. */
+async function remindBackup() {
+  if (state.entries.length < 5) return;
+  const today = Logic.toDateInput(Date.now());
+  if ((await DB.getKV('backupNag')) === today) return;
+  const last = await DB.getKV('lastBackup');
+  const days = last ? Math.floor((Date.now() - last) / (24 * Logic.HOUR)) : null;
+  if (days !== null && days < 30) return;
+  await DB.setKV('backupNag', today);
+  setTimeout(() => toast(days === null
+    ? 'Tipp: Sichere deine Daten – Einstellungen → Backup exportieren.'
+    : `Letztes Backup vor ${days} Tagen – Einstellungen → Backup exportieren.`), 1200);
 }
 
 async function importBackup(ev) {
