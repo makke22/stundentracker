@@ -243,6 +243,19 @@ input, textarea, select { -webkit-tap-highlight-color: transparent; font-size: m
 
 .stack { display: flex; flex-direction: column; gap: var(--sp-2); }
 
+/* Schnellnachtrag: vier gleich breite Buttons */
+.quick-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
+.quick-row .btn { min-height: var(--tap); padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
+
+/* Schritt-für-Schritt-Anleitung im Bestätigungs-Sheet */
+.help-steps {
+  margin: 0; padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-4) + 18px);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+  color: var(--label); text-align: left;
+}
+.help-steps li + li { margin-top: var(--sp-2); }
+.help-steps b { font-weight: 600; }
+
 .page-footer {
   margin-top: var(--sp-8);
   text-align: center;

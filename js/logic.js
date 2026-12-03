@@ -236,6 +236,59 @@ const Logic = (() => {
 
   const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
+  /* ---------- Erfassungsart / Zeitnah-Quote ---------- */
+
+  const TIMELY = 24 * HOUR;
+
+  /**
+   * Wie wurde ein Eintrag erfasst?
+   *   'live'      – per Timer, Zeiten unverändert
+   *   'corrected' – per Timer, Zeiten nachträglich korrigiert
+   *   'timely'    – nachgetragen, höchstens 24 h nach dem Ende (auch Schnellnachtrag)
+   *   'late'      – später als 24 h nachgetragen (oder Zeitpunkt unbekannt)
+   */
+  function captureClass(e) {
+    if (e.source === 'live') return e.edited ? 'corrected' : 'live';
+    return e.createdAt && e.createdAt - e.end <= TIMELY ? 'timely' : 'late';
+  }
+  const CAPTURE_LABEL = { live: 'live', corrected: 'live, Zeit korrigiert', timely: 'zeitnah nachgetragen', late: 'später nachgetragen' };
+
+  /** → { live, corrected, timely, late, total, pct } – pct = Anteil live oder innerhalb von 24 h erfasst */
+  function captureStats(entries) {
+    const s = { live: 0, corrected: 0, timely: 0, late: 0, total: 0 };
+    for (const e of entries) { if (!e.end) continue; s[captureClass(e)]++; s.total++; }
+    s.pct = s.total ? Math.round(((s.total - s.late) / s.total) * 100) : 0;
+    return s;
+  }
+
+  /* ---------- Themen ---------- */
+
+  const TOPICS = [
+    ['Teams', ['teams']], ['Outlook', ['outlook', 'postfach']], ['OneNote', ['onenote', 'kursnotizbuch']],
+    ['OneDrive', ['onedrive']], ['SharePoint', ['sharepoint']], ['Word', ['word']], ['Excel', ['excel']],
+    ['PowerPoint', ['powerpoint']], ['Forms', ['forms', 'umfrage', 'quiz']], ['Copilot', ['copilot']],
+    ['ChatGPT', ['chatgpt']], ['Claude', ['claude']], ['Gemini', ['gemini']], ['KI allgemein', ['ki', 'künstliche intelligenz', 'sprachmodell']],
+    ['Prompts', ['prompt', 'prompts']], ['Anmeldung/Passwort', ['passwort', 'anmeldung', 'login', 'mfa', 'authenticator']],
+    ['Datenschutz', ['datenschutz', 'dsgvo']], ['Drucken', ['drucker', 'drucken']], ['WLAN', ['wlan']], ['iPad', ['ipad']]
+  ];
+
+  /** Häufigste Themen in den Bemerkungen → [{ topic, count, ms }] absteigend nach Anzahl */
+  function topTopics(entries, limit = 10) {
+    const acc = new Map();
+    for (const e of entries) {
+      if (!e.end || !e.note) continue;
+      const tokens = tokenize(e.note);
+      for (const [topic, kws] of TOPICS) {
+        if (kws.some((k) => keywordPositions(tokens, k).length)) {
+          const a = acc.get(topic) || { topic, count: 0, ms: 0 };
+          a.count++; a.ms += duration(e);
+          acc.set(topic, a);
+        }
+      }
+    }
+    return [...acc.values()].sort((a, b) => b.count - a.count || b.ms - a.ms).slice(0, limit);
+  }
+
   /** Zuletzt verwendete, unterschiedliche Bemerkungen */
   function recentNotes(entries, limit = 6) {
     const seen = new Set(), out = [];
@@ -257,6 +310,7 @@ const Logic = (() => {
     toDateInput, toTimeInput, fromInputs, duration,
     isoWeek, schoolYearOf, periodRange, shiftAnchor, inRange,
     summarize, summarizeByMonth,
-    tokenize, detectCategory, recentNotes, uid
+    tokenize, detectCategory, recentNotes, uid,
+    captureClass, captureStats, CAPTURE_LABEL, TOPICS, topTopics
   };
 })();

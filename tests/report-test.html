@@ -21,8 +21,11 @@
   for (let i = 0; i < 90; i++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - Math.floor(i * 1.1), 8 + (i % 7), (i * 13) % 60);
     const min = 10 + ((i * 37) % 100);
-    entries.push({ id: 'e' + i, start: day.getTime(), end: day.getTime() + min * 60000, categoryId: 'c' + ((i * 7) % 5),
-      note: notes[i % notes.length], source: i % 9 === 0 ? 'manual' : 'live', edited: i % 11 === 0 });
+    const end = day.getTime() + min * 60000;
+    const source = i % 9 === 0 ? 'manual' : i % 5 === 0 ? 'quick' : 'live';
+    entries.push({ id: 'e' + i, start: day.getTime(), end, categoryId: 'c' + ((i * 7) % 5),
+      note: notes[i % notes.length], source, edited: i % 11 === 0,
+      createdAt: source === 'manual' && i % 18 === 0 ? end + 3 * 86400000 : end + 3600000 });
   }
   const settings = { name: 'Max Muster', school: 'Berufsschule Musterstadt', recipient: 'Direktorin', title: 'Nachweis Beratungs- und Supporttätigkeit' };
   const runs = [['schoolyear', 'bericht-schuljahr.xlsx'], ['month', 'bericht-monat.xlsx'], ['week', 'bericht-woche.xlsx']];

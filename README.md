@@ -21,14 +21,17 @@ Zeiterfassung als Progressive Web App (PWA) für das iPhone: Beratung von Kolleg
 | Kategorie | Chip antippen – oder einfach diktieren, die App erkennt sie an Schlüsselwörtern („Erkannt: …“). |
 | Diktieren | Ins Feld „Was hast du gemacht?“ tippen → 🎤 auf der Tastatur. Beginnt der Satz mit dem vollen Kategorienamen (z. B. „Recherche: …“), wird er aus der Bemerkung entfernt. |
 | Vergessen zu stoppen | Läuft der Timer über 3 h, fragt die App nach der Endzeit. Sonst: Einträge → Eintrag antippen → Ende korrigieren. |
+| Spontanes Gespräch ohne Timer | Timer → „Schon erledigt? Bis jetzt nachtragen“ → 10 min / 15 min / 30 min / 1 h. Kategorie und Bemerkung vorher angeben. |
 | Nachtragen | Einträge → **+** |
+| Laufenden Timer am Icon sehen | Einstellungen → Zahl am App-Icon (braucht die Mitteilungs-Erlaubnis, ab iOS 16.4) |
+| Tägliche Erinnerung | Einstellungen → Tägliche Erinnerung: Anleitung für eine Kurzbefehle-Automation (Mo–Fr, z. B. 16 Uhr) |
 | Auswertung | Übersicht → Woche / Monat / Schuljahr (1.9.–31.8.), mit ‹ › blättern |
 | Bericht | Übersicht → „Excel-Bericht erstellen“ → „Teilen“ → Mail. Bericht gilt für den gewählten Zeitraum. |
 | Deckblatt | Einstellungen → Name, Schule, Vorgelegt bei, Titel |
 | Kategorien | Einstellungen → Kategorie antippen: Name, Farbe, Schlüsselwörter. Gelöschte Kategorien bleiben bei alten Einträgen erhalten. |
 | Backup | Einstellungen → „Backup exportieren“ (z. B. in Dateien/iCloud sichern). Die App erinnert, wenn das letzte Backup älter als 30 Tage ist. |
 
-Nachträglich erfasste oder in der Zeit korrigierte Einträge werden in App und Bericht gekennzeichnet – das macht den Nachweis nachvollziehbar.
+Nachträglich erfasste oder in der Zeit korrigierte Einträge werden in App und Bericht gekennzeichnet – das macht den Nachweis nachvollziehbar. Der Bericht zeigt dazu die **Zeitnah-Quote** (Anteil live oder innerhalb von 24 h erfasst) und die **häufigsten Themen** (aus Stichwörtern wie Teams, Copilot, OneNote in den Bemerkungen).
 
 ## Entwicklung
 Reines HTML/CSS/JavaScript ohne Build-Schritt.

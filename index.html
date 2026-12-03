@@ -53,6 +53,17 @@
         <div id="recent-notes" class="suggestions" role="group" aria-label="Zuletzt genutzte Bemerkungen"></div>
       </div>
 
+      <div class="section" id="quick-section">
+        <h2 class="section-title" id="h-quick">Schon erledigt? Bis jetzt nachtragen</h2>
+        <div class="quick-row" id="quick-add" role="group" aria-labelledby="h-quick">
+          <button type="button" class="btn btn--secondary" data-min="10" aria-label="Eintrag über die letzten 10 Minuten">10 min</button>
+          <button type="button" class="btn btn--secondary" data-min="15" aria-label="Eintrag über die letzten 15 Minuten">15 min</button>
+          <button type="button" class="btn btn--secondary" data-min="30" aria-label="Eintrag über die letzten 30 Minuten">30 min</button>
+          <button type="button" class="btn btn--secondary" data-min="60" aria-label="Eintrag über die letzte Stunde">1 h</button>
+        </div>
+        <p class="list-footer">Für Gespräche ohne Timer: Kategorie und Bemerkung oben angeben, dann Dauer tippen.</p>
+      </div>
+
       <div class="section">
         <div class="section-head">
           <h2 class="section-title" id="h-today">Heute</h2>
@@ -150,6 +161,20 @@
         <div class="list">
           <div id="category-list"></div>
           <button type="button" id="btn-add-category" class="list-row list-row--action">Kategorie hinzufügen</button>
+        </div>
+      </div>
+
+      <div class="list-group">
+        <h2 class="list-header">Erinnerungen</h2>
+        <div class="list">
+          <button type="button" id="btn-badge" class="list-row">
+            <span class="row-main"><span class="row-title">Zahl am App-Icon</span><span class="row-subtitle">Zeigt „1“, solange der Timer läuft</span></span>
+            <span class="row-detail" id="badge-state">Aus</span><span class="chevron"></span>
+          </button>
+          <button type="button" id="btn-shortcut-help" class="list-row">
+            <span class="row-main"><span class="row-title">Tägliche Erinnerung</span><span class="row-subtitle">Über die Kurzbefehle-App einrichten</span></span>
+            <span class="chevron"></span>
+          </button>
         </div>
       </div>
 

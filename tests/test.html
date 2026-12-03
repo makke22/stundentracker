@@ -53,6 +53,29 @@ eq('Fortbildung', d('Webinar zu Copilot besucht'), ['Weiterbildung', 'Webinar zu
 eq('Leer', d('   '), [null, '']);
 eq('Archivierte ignoriert', Logic.detectCategory('Recherche zu X', cats.map((c) => c.name === 'Recherche' ? { ...c, archived: true } : c)).categoryId, null);
 
+// Erfassungsart
+const T0 = new Date(2026, 11, 3, 10).getTime(), H = 3600000;
+const cap = [
+  { source: 'live', edited: false, start: T0, end: T0 + H },
+  { source: 'live', edited: true, start: T0, end: T0 + H },
+  { source: 'quick', start: T0, end: T0 + H, createdAt: T0 + H },
+  { source: 'manual', start: T0, end: T0 + H, createdAt: T0 + 20 * H },
+  { source: 'manual', start: T0, end: T0 + H, createdAt: T0 + 50 * H },
+  { source: 'manual', start: T0, end: T0 + H }
+];
+eq('captureClass', cap.map(Logic.captureClass), ['live', 'corrected', 'timely', 'timely', 'late', 'late']);
+const cs = Logic.captureStats(cap);
+eq('captureStats', [cs.live, cs.corrected, cs.timely, cs.late, cs.total, cs.pct], [1, 1, 2, 2, 6, 67]);
+
+// Themen
+const tp = Logic.topTopics([
+  { start: T0, end: T0 + H, note: 'Teams-Besprechung und Outlook-Kalender' },
+  { start: T0, end: T0 + 2 * H, note: 'Copilot in Teams erklärt' },
+  { start: T0, end: T0 + H, note: 'Kinder im Unterricht' },
+  { start: T0, end: T0 + H, note: 'KI im Unterricht' }
+]);
+eq('topTopics', tp.map((t) => [t.topic, t.count]), [['Teams', 2], ['Copilot', 1], ['Outlook', 1], ['KI allgemein', 1]]);
+
 eq('recentNotes', Logic.recentNotes([{ start: 1, note: 'A' }, { start: 3, note: 'b' }, { start: 2, note: 'B' }]), ['b', 'A']);
 
 const failed = results.filter((r) => r.startsWith('FAIL')).length;

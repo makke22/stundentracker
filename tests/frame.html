@@ -6,8 +6,10 @@
 <!-- Zeigt die App in iPhone-13-Breite (390×844). Ansicht per ?view=stats usw. -->
 <iframe id="f" title="App"></iframe>
 <script>
-  const v = new URLSearchParams(location.search).get('view') || 'timer';
-  document.getElementById('f').src = '../index.html#' + v;
+  const q = new URLSearchParams(location.search);
+  const f = document.getElementById('f');
+  if (q.get('h')) f.style.height = q.get('h') + 'px'; // z. B. ?h=1400 für ganze Seite
+  f.src = '../index.html#' + (q.get('view') || 'timer');
 </script>
 </body>
 </html>

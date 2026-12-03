@@ -78,8 +78,8 @@ const Report = (() => {
     return {
       range, settings, list, summary, cats, months, byMonth, days,
       perWeek: summary.total / weeks,
-      manual: list.filter((e) => e.source === 'manual').length,
-      edited: list.filter((e) => e.source !== 'manual' && e.edited).length,
+      capture: Logic.captureStats(list),
+      topics: Logic.topTopics(list, 10),
       periodText: `${Logic.formatDate(range.start)} – ${Logic.formatDate(lastDay.getTime())}`,
       categoryById: new Map(categories.map((c) => [c.id, c]))
     };
@@ -173,10 +173,24 @@ const Report = (() => {
     });
     ws.getRow(r).height = 20; ws.getRow(r + 1).height = 32;
     r += 2;
-    if (d.manual || d.edited) {
+    if (d.capture.total) {
+      // Zeitnah-Quote: wie viel wurde live bzw. innerhalb von 24 h erfasst?
+      const c = d.capture;
       ws.mergeCells(r, 2, r, lastCol);
-      ws.getCell(r, 2).value = `Davon ${d.manual} nachgetragen und ${d.edited} nachträglich in der Zeit korrigiert (im Blatt „${SHEET2}“ gekennzeichnet).`;
-      ws.getCell(r, 2).font = font({ size: 9, italic: true, color: { argb: 'FF' + GREY } });
+      ws.getCell(r, 2).value = {
+        richText: [
+          { text: `Erfassung: ${c.pct} % live oder innerhalb von 24 h erfasst`, font: font({ size: 10, bold: true, color: { argb: 'FF' + DARK } }) },
+          { text: '  ·  ' + [
+              `${c.live} live per Timer`,
+              c.corrected ? `${c.corrected} live mit korrigierter Zeit` : null,
+              `${c.timely} zeitnah nachgetragen`,
+              `${c.late} später nachgetragen`
+            ].filter(Boolean).join(', ') + ` (Details im Blatt „${SHEET2}“).`,
+            font: font({ size: 9, color: { argb: 'FF' + GREY } }) }
+        ]
+      };
+      ws.getCell(r, 2).alignment = { wrapText: true, vertical: 'top' };
+      ws.getRow(r).height = 28;
       r++;
     }
 
@@ -282,6 +296,30 @@ const Report = (() => {
     const barAnchor = { col: 1, row: r - 1, toCol: lastCol, toRow: r + 19 };
     r = barAnchor.toRow + 2;
 
+    // Häufigste Themen
+    if (d.topics.length) {
+      section(r, 'Häufigste Themen');
+      r++;
+      header(r, ['Thema', 'Einträge', 'Stunden']);
+      d.topics.forEach((t, i) => {
+        r++;
+        [t.topic, t.count, hours(t.ms)].forEach((v, j) => {
+          const c = ws.getCell(r, 2 + j);
+          c.value = v;
+          c.font = font();
+          c.border = { bottom: thin() };
+          if (i % 2) c.fill = fill('FAFAFC');
+          c.alignment = j ? { horizontal: 'right' } : { indent: 1 };
+        });
+        ws.getCell(r, 4).numFmt = '0.00';
+      });
+      r++;
+      ws.mergeCells(r, 2, r, lastCol);
+      ws.getCell(r, 2).value = 'Ermittelt aus Stichwörtern in den Bemerkungen; ein Eintrag kann mehrere Themen haben.';
+      ws.getCell(r, 2).font = font({ size: 8, italic: true, color: { argb: 'FF' + GREY } });
+      r += 3;
+    }
+
     // Unterschrift
     ws.getCell(r, 2).value = 'Ort, Datum';
     ws.getCell(r, 5).value = 'Unterschrift';
@@ -321,7 +359,7 @@ const Report = (() => {
       { header: 'Minuten', key: 'min', width: 9 },
       { header: 'Kategorie', key: 'cat', width: 26 },
       { header: 'Bemerkung', key: 'note', width: 60 },
-      { header: 'Erfassung', key: 'src', width: 14 }
+      { header: 'Erfassung', key: 'src', width: 24 }
     ];
     const head = ws.getRow(1);
     head.height = 22;
@@ -342,7 +380,7 @@ const Report = (() => {
         min: Math.round((e.end - e.start) / Logic.MIN),
         cat: c ? c.name : 'Ohne Kategorie',
         note: e.note || '',
-        src: e.source === 'manual' ? 'nachgetragen' : e.edited ? 'korrigiert' : 'live'
+        src: Logic.CAPTURE_LABEL[Logic.captureClass(e)]
       });
       row.getCell('date').numFmt = 'dd.mm.yyyy';
       row.getCell('start').numFmt = 'hh:mm';
@@ -357,7 +395,7 @@ const Report = (() => {
       });
       row.getCell('cat').border = { left: { style: 'thick', color: { argb: 'FF' + catColor(c) } }, bottom: thin() };
       row.getCell('cat').alignment = { vertical: 'top', indent: 1 };
-      if (e.source === 'manual' || e.edited) row.getCell('src').font = { name: 'Calibri', size: 11, color: { argb: 'FFC93400' } };
+      if (Logic.captureClass(e) !== 'live') row.getCell('src').font = { name: 'Calibri', size: 11, color: { argb: 'FFC93400' } };
     });
     const last = ws.rowCount;
     const sum = ws.addRow({});

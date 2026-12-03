@@ -57,6 +57,7 @@ async function loadAll() {
   state.entries = await DB.getAll('entries');
   state.running = await DB.getKV('running');
   state.settings = { ...state.settings, ...(await DB.getKV('settings', {})) };
+  state.badge = await DB.getKV('badge', false);
   if (state.running) {
     state.selectedCategory = state.running.categoryId;
     state.manualPick = !!state.running.categoryId;
@@ -115,6 +116,11 @@ function bindTimer() {
     renderChips();
     $('#detected-category').classList.remove('is-visible');
     persistRunning();
+  });
+
+  $('#quick-add').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-min]');
+    if (b) quickAdd(Number(b.dataset.min));
   });
 
   $('#recent-notes').addEventListener('click', (e) => {
@@ -189,6 +195,29 @@ async function stopTimer(end) {
   }
 }
 
+/** Schnellnachtrag: Eintrag über die letzten `minutes` Minuten bis jetzt. */
+async function quickAdd(minutes) {
+  const end = new Date(); end.setSeconds(0, 0);
+  const text = $('#note-input').value.trim();
+  const det = Logic.detectCategory(text, state.categories);
+  const categoryId = state.selectedCategory || det.categoryId || null;
+  const now = Date.now();
+  const entry = {
+    id: Logic.uid(), start: end.getTime() - minutes * Logic.MIN, end: end.getTime(), categoryId,
+    note: det.explicit && det.categoryId === categoryId ? det.note : text,
+    source: 'quick', edited: false, createdAt: now, updatedAt: now
+  };
+  await DB.put('entries', entry);
+  state.entries.push(entry);
+  state.selectedCategory = null;
+  state.manualPick = false;
+  $('#note-input').value = '';
+  $('#detected-category').classList.remove('is-visible');
+  renderAll();
+  if (!entry.categoryId || !entry.note) openEntrySheet(entry, 'Eintrag ergänzen');
+  else toast(`Nachgetragen: ${Logic.formatDuration(minutes * Logic.MIN)} · ${categoryById(categoryId).name}`);
+}
+
 let tickTimer = null;
 function startTicker() {
   clearInterval(tickTimer);
@@ -200,14 +229,17 @@ function startTicker() {
   }, 1000);
 }
 
+let badgeWasRunning = null;
 function renderTimer() {
   const btn = $('#btn-toggle');
   const running = !!state.running;
+  if (running !== badgeWasRunning) { badgeWasRunning = running; updateBadge(); }
   btn.classList.toggle('is-running', running);
   $('#btn-toggle-label').textContent = running ? 'Stopp' : 'Start';
   btn.setAttribute('aria-label', running ? 'Zeitmessung stoppen' : 'Zeitmessung starten');
   $('#timer-display').textContent = Logic.formatClock(running ? Date.now() - state.running.start : 0);
   $('#timer-since').textContent = running ? `seit ${Logic.formatTime(state.running.start)} Uhr` : '';
+  $('#quick-section').hidden = running;
   if (running && document.activeElement !== $('#note-input') && !$('#note-input').value && state.running.note) {
     $('#note-input').value = state.running.note;
   }
@@ -245,7 +277,7 @@ function renderToday() {
 function entryRow(e) {
   const c = categoryById(e.categoryId);
   const sub = [`${Logic.formatTime(e.start)}–${Logic.formatTime(e.end)}`, e.note].filter(Boolean).join(' · ');
-  const badge = e.source === 'manual' ? '<span class="badge">nachgetragen</span>' : e.edited ? '<span class="badge">bearbeitet</span>' : '';
+  const badge = e.source !== 'live' ? '<span class="badge">nachgetragen</span>' : e.edited ? '<span class="badge">bearbeitet</span>' : '';
   return `<button type="button" class="list-row" data-id="${esc(e.id)}">
     <span class="row-dot" style="${catStyle(c)}"></span>
     <span class="row-main"><span class="row-title">${esc(c ? c.name : 'Ohne Kategorie')}</span><span class="row-subtitle">${esc(sub)}</span></span>
@@ -433,9 +465,11 @@ function renderStats() {
     $('#export-status').textContent = `Bericht für ${range.label}: Deckblatt, alle Einträge, Diagramme.`;
   }
   $('#period-next').disabled = range.end > Date.now();
-  const s = Logic.summarize(state.entries.filter((e) => Logic.inRange(e, range)), state.categories);
+  const inRange = state.entries.filter((e) => Logic.inRange(e, range));
+  const s = Logic.summarize(inRange, state.categories);
+  const cap = Logic.captureStats(inRange);
   $('#stats-total').textContent = Logic.formatDuration(s.total);
-  $('#stats-count').textContent = `${s.count} ${s.count === 1 ? 'Eintrag' : 'Einträge'}`;
+  $('#stats-count').textContent = `${s.count} ${s.count === 1 ? 'Eintrag' : 'Einträge'}` + (cap.total ? ` · ${cap.pct} % zeitnah erfasst` : '');
   $('#stats-categories').innerHTML = s.rows.length ? s.rows.map((r) => `
     <div class="stat-row" style="${catStyle(r.category)}">
       <div class="stat-head"><span class="row-dot"></span><span class="stat-name">${esc(r.category.name)}</span>
@@ -465,6 +499,8 @@ function bindSettings() {
     const free = [0, 1, 2, 3, 4, 5, 6, 7].find((i) => !used.includes(i)) ?? 0;
     openCategorySheet({ id: null, name: '', keywords: [], colorIndex: free, archived: false });
   });
+  $('#btn-badge').addEventListener('click', toggleBadge);
+  $('#btn-shortcut-help').addEventListener('click', showShortcutHelp);
   $('#btn-backup-export').addEventListener('click', exportBackup);
   $('#btn-backup-import').addEventListener('click', () => $('#backup-file').click());
   $('#backup-file').addEventListener('change', importBackup);
@@ -476,8 +512,59 @@ async function renderSettings() {
     <button type="button" class="list-row" data-id="${esc(c.id)}"><span class="row-dot" style="${catStyle(c)}"></span>
       <span class="row-main"><span class="row-title">${esc(c.name)}</span><span class="row-subtitle">${esc((c.keywords || []).slice(0, 6).join(', '))}</span></span>
       <span class="chevron"></span></button>`).join('');
+  $('#badge-state').textContent = state.badge ? 'Ein' : 'Aus';
   const last = await DB.getKV('lastBackup');
   $('#backup-info').textContent = last ? `Letztes Backup: ${Logic.formatDate(last)}, ${Logic.formatTime(last)} Uhr` : 'Letztes Backup: noch keines. Bitte regelmäßig sichern.';
+}
+
+/* ---------- Zahl am App-Icon ---------- */
+
+const badgeSupported = () => 'setAppBadge' in navigator;
+
+/** Zeigt „1“ am Icon, solange der Timer läuft (nur wenn eingeschaltet und erlaubt). */
+function updateBadge() {
+  if (!badgeSupported()) return;
+  const on = state.badge && state.running && (!('Notification' in window) || Notification.permission === 'granted');
+  (on ? navigator.setAppBadge(1) : navigator.clearAppBadge()).catch(() => {});
+}
+
+async function toggleBadge() {
+  if (state.badge) {
+    state.badge = false;
+  } else {
+    if (!badgeSupported()) {
+      return toast('Nur möglich, wenn die App vom Home-Bildschirm gestartet wird (ab iOS 16.4).');
+    }
+    if ('Notification' in window && Notification.permission !== 'granted') {
+      // iOS verlangt dafür die Mitteilungs-Erlaubnis; Mitteilungen selbst sendet die App keine.
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') return toast('Ohne Mitteilungs-Erlaubnis kann iOS keine Zahl am Icon anzeigen.');
+    }
+    state.badge = true;
+  }
+  await DB.setKV('badge', state.badge);
+  updateBadge();
+  renderSettings();
+  toast(state.badge ? 'Zahl am App-Icon eingeschaltet' : 'Zahl am App-Icon ausgeschaltet');
+}
+
+/* ---------- Tägliche Erinnerung über Kurzbefehle ---------- */
+
+async function showShortcutHelp() {
+  const body = document.createElement('ol');
+  body.className = 'help-steps';
+  body.innerHTML = `
+    <li>App <b>Kurzbefehle</b> öffnen → unten <b>Automation</b> → <b>+</b> (bzw. „Neue Automation“).</li>
+    <li><b>Tageszeit</b> wählen, z. B. 16:00, <b>Wöchentlich</b>, Mo–Fr ankreuzen.</li>
+    <li><b>Sofort ausführen</b> wählen und „Bei Ausführung mitteilen“ ausschalten → <b>Weiter</b>.</li>
+    <li>Neue leere Automation → Aktion <b>Mitteilung anzeigen</b> hinzufügen, Text z. B. „Beratungen von heute erfassen?“.</li>
+    <li><b>Fertig</b>. Die Mitteilung erscheint ab jetzt an Schultagen um 16 Uhr. Danach den Stundentracker öffnen und mit „Bis jetzt nachtragen“ oder <b>+</b> erfassen.</li>`;
+  const open = await confirmSheet({
+    title: 'Tägliche Erinnerung',
+    text: 'iOS erlaubt Web-Apps keine eigenen Erinnerungen ohne Server. Die Kurzbefehle-App übernimmt das zuverlässig:',
+    body, okLabel: 'Kurzbefehle öffnen', cancelLabel: 'Schließen'
+  });
+  if (open) location.href = 'shortcuts://';
 }
 
 function openCategorySheet(cat) {
